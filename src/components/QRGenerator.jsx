@@ -4,10 +4,30 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { Download, Copy, RefreshCw, ArrowLeft, QrCode } from 'lucide-react';
 import './QRGenerator.css';
 
-const VERSIONS = ['4.12.0.0', '4.11.0.0', '4.10.0.0', '4.9.0.0', '4.8.0.0', '4.7.0.0', '4.5.0.0', '4.3.0.2', '4.3.0.1'];
+const STOR_GARCOM_VERSIONS = [
+  { version: '4.16.0.0', url: 'https://storsistemas.com.br/aplicativos/storpedidos/StorGarcom(4.16.0.0)-release.apk' },
+  { version: '4.14.0.0', url: 'https://storsistemas.com.br/aplicativos/storpedidos/StorGarcom(4.14.0.0)-release.apk' },
+  { version: '4.13.1.0', url: 'https://nas.storsistemas.com.br/public/api/resources/download?hash=Zp3PQq5Io_xU5zBvGvuJAw' },
+  { version: '4.13.0.0', url: 'https://storsistemas.com.br/aplicativos/storpedidos/StorGarcom(4.13.0.0)-release.apk' },
+  ...['4.12.0.0', '4.11.0.0', '4.10.0.0', '4.9.0.0', '4.8.0.0', '4.7.0.0', '4.5.0.0', '4.3.0.2', '4.3.0.1'].map(v => ({
+    version: v,
+    url: `https://storsistemas.com.br/aplicativos/storpedidos/StorGarcom(${v})-release.apk`
+  }))
+];
+
+const STOR_ENTREGADOR_VERSIONS = [
+  { version: '4.16.0.0', url: 'https://storsistemas.com.br/aplicativos/storentregador/StorEntregador(4.16.0.0)-release.apk' },
+  { version: '4.14.0.0', url: 'https://storsistemas.com.br/aplicativos/storentregador/StorEntregador(4.14.0.0)-release.apk' },
+  { version: '4.13.0.0', url: 'https://storsistemas.com.br/aplicativos/storentregador/StorEntregador(4.13.0.0)-release.apk' }
+];
+
+const APP_VERSION_GROUPS = [
+  { label: 'Selecionar versão (StorGarçom):', items: STOR_GARCOM_VERSIONS },
+  { label: 'Selecionar versão (StorEntregador):', items: STOR_ENTREGADOR_VERSIONS }
+];
 
 const QRGenerator = ({ onBack, theme }) => {
-  const [content, setContent] = useState('https://storsistemas.com.br/aplicativos/storpedidos/StorGarcom(4.12.0.0)-release.apk');
+  const [content, setContent] = useState(STOR_GARCOM_VERSIONS[0].url);
   const [isGenerated, setIsGenerated] = useState(true);
   const [copied, setCopied] = useState(false);
   const qrRef = useRef(null);
@@ -69,25 +89,27 @@ const QRGenerator = ({ onBack, theme }) => {
           {/* Input Area */}
           <div className="qr-input-section">
             <form onSubmit={handleGenerate}>
-              <div className="version-selector">
-                <label>Selecionar versão (StorGarcom):</label>
-                <div className="version-pills">
-                  {VERSIONS.map(v => (
-                    <button 
-                      type="button" 
-                      key={v} 
-                      className={`pill ${content.includes(`(${v})`) ? 'active' : ''}`}
-                      onClick={() => {
-                        setContent(`https://storsistemas.com.br/aplicativos/storpedidos/StorGarcom(${v})-release.apk`);
-                        setIsGenerated(true);
-                        setCopied(false);
-                      }}
-                    >
-                      {v}
-                    </button>
-                  ))}
+              {APP_VERSION_GROUPS.map((group) => (
+                <div className="version-selector" key={group.label}>
+                  <label>{group.label}</label>
+                  <div className="version-pills">
+                    {group.items.map((item) => (
+                      <button
+                        type="button"
+                        key={item.url}
+                        className={`pill ${content === item.url ? 'active' : ''}`}
+                        onClick={() => {
+                          setContent(item.url);
+                          setIsGenerated(true);
+                          setCopied(false);
+                        }}
+                      >
+                        {item.version}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ))}
 
               <div className="input-group">
                 <label htmlFor="qr-content">Conteúdo do QR Code</label>

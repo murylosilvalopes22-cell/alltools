@@ -40,7 +40,7 @@
 
 .qr-wrapper {
   width: 100%;
-  background: var(--surface);
+  background: var(--surface-main);
   border: 1px solid var(--border-glass, rgba(255,255,255,0.1));
   border-radius: 28px;
   padding: 24px;
@@ -237,7 +237,7 @@
 
 
 .version-selector {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .version-selector label {
@@ -245,7 +245,7 @@
   font-size: 0.9rem;
   font-weight: 500;
   color: var(--text-secondary);
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .version-pills {
