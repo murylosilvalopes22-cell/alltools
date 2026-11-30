@@ -5,6 +5,34 @@ import { PreferencesProvider } from './contexts/PreferencesContext.jsx'
 import { AuthProvider } from './contexts/AuthContext.jsx'
 import './index.css'
 
+const reloadOnceWithGuard = (storageKey, cooldownMs = 15000) => {
+  try {
+    const last = Number(sessionStorage.getItem(storageKey) || 0);
+    if (last && Date.now() - last < cooldownMs) {
+      return false;
+    }
+    sessionStorage.setItem(storageKey, String(Date.now()));
+  } catch {
+    // ignore storage errors
+  }
+  window.location.reload();
+  return true;
+};
+
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  reloadOnceWithGuard('suporte_chunk_reload_at');
+});
+
+if ('serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) {
+      reloadOnceWithGuard('suporte_sw_reload_at');
+    }
+  });
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AuthProvider>

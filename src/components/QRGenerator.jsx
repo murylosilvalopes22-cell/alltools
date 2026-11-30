@@ -1,5 +1,5 @@
-import React, { useState, useRef, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Download, Copy, Check, QrCode, Smartphone, Truck, Link2, X } from 'lucide-react';
 import './QRGenerator.css';
@@ -33,21 +33,17 @@ const QRGenerator = () => {
   const [copiedLink, setCopiedLink] = useState(false);
   const qrRef = useRef(null);
 
-  const currentGroup = useMemo(
-    () => APP_GROUPS.find((g) => g.id === activeApp) || APP_GROUPS[0],
-    [activeApp]
-  );
+  const currentGroup = APP_GROUPS.find((g) => g.id === activeApp) || APP_GROUPS[0];
 
-  const activePreset = useMemo(() => {
-    const trimmed = content.trim();
-    for (const group of APP_GROUPS) {
-      const found = group.items.find((item) => item.url === trimmed);
-      if (found) {
-        return { appLabel: group.label, version: found.version };
-      }
+  let activePreset = null;
+  const trimmedContent = content.trim();
+  for (const group of APP_GROUPS) {
+    const found = group.items.find((item) => item.url === trimmedContent);
+    if (found) {
+      activePreset = { appLabel: group.label, version: found.version };
+      break;
     }
-    return null;
-  }, [content]);
+  }
 
   const hasContent = content.trim().length > 0;
 
@@ -205,75 +201,71 @@ const QRGenerator = () => {
 
           {/* Coluna Direita: Pré-visualização em tempo real e ações */}
           <div className="qr-result-section">
-            <AnimatePresence mode="wait">
-              {hasContent ? (
-                <motion.div
-                  key="generated"
-                  className="qr-display-card success"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.18 }}
-                >
-                  <div className="qr-active-meta">
-                    <span className="dot-success" />
-                    <span>
-                      {activePreset
-                        ? `${activePreset.appLabel} • v${activePreset.version}`
-                        : 'Conteúdo Personalizado'}
-                    </span>
-                  </div>
+            {hasContent ? (
+              <motion.div
+                key="generated"
+                className="qr-display-card success"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.18 }}
+              >
+                <div className="qr-active-meta">
+                  <span className="dot-success" />
+                  <span>
+                    {activePreset
+                      ? `${activePreset.appLabel} • v${activePreset.version}`
+                      : 'Conteúdo Personalizado'}
+                  </span>
+                </div>
 
-                  <div className="canvas-wrapper" ref={qrRef}>
-                    <QRCodeCanvas
-                      value={content.trim()}
-                      size={200}
-                      level="H"
-                      includeMargin={false}
-                      fgColor="#090d16"
-                      bgColor="#ffffff"
-                    />
-                  </div>
+                <div className="canvas-wrapper" ref={qrRef}>
+                  <QRCodeCanvas
+                    value={content.trim()}
+                    size={200}
+                    level="H"
+                    includeMargin={false}
+                    fgColor="#090d16"
+                    bgColor="#ffffff"
+                  />
+                </div>
 
-                  <p className="qr-scan-hint">Aponte a câmera do celular para baixar direto</p>
+                <p className="qr-scan-hint">Aponte a câmera do celular para baixar direto</p>
 
-                  <div className="action-buttons-grid">
-                    <button type="button" className="btn-qr-action primary" onClick={handleDownload}>
-                      <Download size={15} /> Baixar PNG
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn-qr-action ${copiedImage ? 'copied' : ''}`}
-                      onClick={handleCopyImage}
-                    >
-                      {copiedImage ? <Check size={15} /> : <Copy size={15} />}
-                      {copiedImage ? 'Imagem Copiada' : 'Copiar Imagem'}
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn-qr-action full-span ${copiedLink ? 'copied' : ''}`}
-                      onClick={handleCopyLink}
-                    >
-                      {copiedLink ? <Check size={15} /> : <Link2 size={15} />}
-                      {copiedLink ? 'Link Copiado!' : 'Copiar Link'}
-                    </button>
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="placeholder"
-                  className="qr-display-card empty"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
-                  <div className="placeholder-icon">
-                    <QrCode size={48} opacity={0.3} />
-                  </div>
-                  <p>Selecione uma versão ao lado ou digite um link para gerar o QR Code.</p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                <div className="action-buttons-grid">
+                  <button type="button" className="btn-qr-action primary" onClick={handleDownload}>
+                    <Download size={15} /> Baixar PNG
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-qr-action ${copiedImage ? 'copied' : ''}`}
+                    onClick={handleCopyImage}
+                  >
+                    {copiedImage ? <Check size={15} /> : <Copy size={15} />}
+                    {copiedImage ? 'Imagem Copiada' : 'Copiar Imagem'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-qr-action full-span ${copiedLink ? 'copied' : ''}`}
+                    onClick={handleCopyLink}
+                  >
+                    {copiedLink ? <Check size={15} /> : <Link2 size={15} />}
+                    {copiedLink ? 'Link Copiado!' : 'Copiar Link'}
+                  </button>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="placeholder"
+                className="qr-display-card empty"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+              >
+                <div className="placeholder-icon">
+                  <QrCode size={48} opacity={0.3} />
+                </div>
+                <p>Selecione uma versão ao lado ou digite um link para gerar o QR Code.</p>
+              </motion.div>
+            )}
           </div>
         </div>
       </div>

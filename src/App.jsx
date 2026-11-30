@@ -4,38 +4,56 @@ import BentoGrid from './components/BentoGrid';
 import ThemeToggle from './components/ThemeToggle';
 import FeedbackButton from './components/FeedbackButton';
 
+import QRGenerator from './components/QRGenerator';
+
+const lazyWithRetry = (importer) =>
+  lazy(() =>
+    importer().catch((error) => {
+      try {
+        const last = Number(sessionStorage.getItem('suporte_chunk_reload_at') || 0);
+        if (!last || Date.now() - last > 15000) {
+          sessionStorage.setItem('suporte_chunk_reload_at', String(Date.now()));
+          window.location.reload();
+          return new Promise(() => {});
+        }
+      } catch {
+        // ignore storage errors
+      }
+      throw error;
+    })
+  );
+
 // Lazy Loaded Modules
-const QRGenerator = lazy(() => import('./components/QRGenerator'));
-const ImageConverter = lazy(() => import('./components/ImageConverter'));
-const DownloadAnydesk = lazy(() => import('./components/DownloadAnydesk'));
-const StationConfig = lazy(() => import('./components/StationConfig'));
-const ServerSwap = lazy(() => import('./components/ServerSwap'));
-const DutySchedule = lazy(() => import('./components/DutySchedule'));
-const UpdateBoard = lazy(() => import('./components/UpdateBoard'));
-const UsefulLinks = lazy(() => import('./components/UsefulLinks'));
-const NcmConsult = lazy(() => import('./components/NcmConsult'));
-const TaskOrganizer = lazy(() => import('./components/TaskOrganizer'));
-const FeedbackBoard = lazy(() => import('./components/FeedbackBoard'));
-const TaskNotification = lazy(() => import('./components/TaskNotification'));
-const SupportNotification = lazy(() => import('./components/SupportNotification'));
-const DevAuthModal = lazy(() => import('./components/DevAuthModal'));
-const XmlToDanfe = lazy(() => import('./components/XmlToDanfe'));
-const AnalyticsDashboard = lazy(() => import('./components/AnalyticsDashboard'));
-const DossieFiscal = lazy(() => import('./components/DossieFiscal'));
-const RejeicoesNfe = lazy(() => import('./components/RejeicoesNfe'));
-const CaseStudies = lazy(() => import('./components/CaseStudies'));
-const InfoTributaria = lazy(() => import('./components/InfoTributaria'));
-const PlanilhaTributacao = lazy(() => import('./components/PlanilhaTributacao'));
-const VersoesSistemas = lazy(() => import('./components/VersoesSistemas'));
-const CalculadoraIbsCbs = lazy(() => import('./components/CalculadoraIbsCbs'));
-const CalculadoraSped = lazy(() => import('./components/CalculadoraSped'));
-const EditorEtiquetas = lazy(() => import('./components/EditorEtiquetas'));
-const LeitorXML = lazy(() => import('./components/LeitorXML'));
-const ConversorImagens = lazy(() => import('./components/ConversorImagens'));
-const GestorSysPDV = lazy(() => import('./components/GestorSysPDV'));
-const WelcomeModal = lazy(() => import('./components/WelcomeModal'));
-const Glossario = lazy(() => import('./components/Glossario'));
-const ControleVersoesClientes = lazy(() => import('./components/ControleVersoesClientes'));
+const ImageConverter = lazyWithRetry(() => import('./components/ImageConverter'));
+const DownloadAnydesk = lazyWithRetry(() => import('./components/DownloadAnydesk'));
+const StationConfig = lazyWithRetry(() => import('./components/StationConfig'));
+const ServerSwap = lazyWithRetry(() => import('./components/ServerSwap'));
+const DutySchedule = lazyWithRetry(() => import('./components/DutySchedule'));
+const UpdateBoard = lazyWithRetry(() => import('./components/UpdateBoard'));
+const UsefulLinks = lazyWithRetry(() => import('./components/UsefulLinks'));
+const NcmConsult = lazyWithRetry(() => import('./components/NcmConsult'));
+const TaskOrganizer = lazyWithRetry(() => import('./components/TaskOrganizer'));
+const FeedbackBoard = lazyWithRetry(() => import('./components/FeedbackBoard'));
+const TaskNotification = lazyWithRetry(() => import('./components/TaskNotification'));
+const SupportNotification = lazyWithRetry(() => import('./components/SupportNotification'));
+const DevAuthModal = lazyWithRetry(() => import('./components/DevAuthModal'));
+const XmlToDanfe = lazyWithRetry(() => import('./components/XmlToDanfe'));
+const AnalyticsDashboard = lazyWithRetry(() => import('./components/AnalyticsDashboard'));
+const DossieFiscal = lazyWithRetry(() => import('./components/DossieFiscal'));
+const RejeicoesNfe = lazyWithRetry(() => import('./components/RejeicoesNfe'));
+const CaseStudies = lazyWithRetry(() => import('./components/CaseStudies'));
+const InfoTributaria = lazyWithRetry(() => import('./components/InfoTributaria'));
+const PlanilhaTributacao = lazyWithRetry(() => import('./components/PlanilhaTributacao'));
+const VersoesSistemas = lazyWithRetry(() => import('./components/VersoesSistemas'));
+const CalculadoraIbsCbs = lazyWithRetry(() => import('./components/CalculadoraIbsCbs'));
+const CalculadoraSped = lazyWithRetry(() => import('./components/CalculadoraSped'));
+const EditorEtiquetas = lazyWithRetry(() => import('./components/EditorEtiquetas'));
+const LeitorXML = lazyWithRetry(() => import('./components/LeitorXML'));
+const ConversorImagens = lazyWithRetry(() => import('./components/ConversorImagens'));
+const GestorSysPDV = lazyWithRetry(() => import('./components/GestorSysPDV'));
+const WelcomeModal = lazyWithRetry(() => import('./components/WelcomeModal'));
+const Glossario = lazyWithRetry(() => import('./components/Glossario'));
+const ControleVersoesClientes = lazyWithRetry(() => import('./components/ControleVersoesClientes'));
 import DevMetricsOverlay from './components/DevMetricsOverlay';
 import GlobalSearch from './components/GlobalSearch';
 import DashboardSettings from './components/DashboardSettings';
@@ -53,9 +71,123 @@ import { doc, deleteDoc, collection, addDoc, setDoc, updateDoc, onSnapshot } fro
 import './App.css';
 import './components/TaskNotification.css';
 
-const AdvancedSuspenseFallback = () => {
+class ToolErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'Erro ao carregar módulo'
+    };
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, errorMessage: '' });
+    }
+  }
+
+  handleHardReload = async () => {
+    try {
+      sessionStorage.removeItem('suporte_chunk_reload_at');
+    } catch {
+      // ignore
+    }
+
+    const tasks = [];
+    if ('serviceWorker' in navigator) {
+      tasks.push(
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.allSettled(regs.map((r) => r.unregister())))
+      );
+    }
+    if ('caches' in window) {
+      tasks.push(
+        caches
+          .keys()
+          .then((keys) => Promise.allSettled(keys.map((k) => caches.delete(k))))
+      );
+    }
+
+    await Promise.allSettled(tasks);
+    window.location.reload();
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            width: '100%',
+            maxWidth: '480px',
+            margin: '40px auto',
+            padding: '28px',
+            borderRadius: '20px',
+            background: 'rgba(15, 23, 42, 0.78)',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            backdropFilter: 'blur(16px)',
+            textAlign: 'center',
+            color: 'var(--text-primary)'
+          }}
+        >
+          <h2 style={{ margin: '0 0 10px', fontSize: '1.25rem' }}>
+            Não foi possível carregar esta ferramenta
+          </h2>
+          <p style={{ margin: '0 0 20px', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            Isso costuma acontecer logo após uma atualização do portal. Recarregue para sincronizar a versão mais recente.
+          </p>
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={this.handleHardReload}
+              style={{
+                padding: '10px 18px',
+                borderRadius: '10px',
+                border: 'none',
+                background: 'var(--accent-color, #8b5cf6)',
+                color: '#ffffff',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              Atualizar página
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.setItem('lastActiveView', 'dashboard');
+                this.setState({ hasError: false, errorMessage: '' });
+                this.props.onBack?.();
+              }}
+              style={{
+                padding: '10px 18px',
+                borderRadius: '10px',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                background: 'rgba(255, 255, 255, 0.06)',
+                color: 'var(--text-primary)',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              Voltar ao Dashboard
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+const AdvancedSuspenseFallback = ({ onBack }) => {
   const msRef = useRef(null);
   const barRef = useRef(null);
+  const [showRecovery, setShowRecovery] = useState(false);
 
   useEffect(() => {
     const startTime = Date.now();
@@ -73,8 +205,12 @@ const AdvancedSuspenseFallback = () => {
     };
 
     rAF = requestAnimationFrame(animate);
+    const recoveryTimer = setTimeout(() => setShowRecovery(true), 6000);
 
-    return () => cancelAnimationFrame(rAF);
+    return () => {
+      cancelAnimationFrame(rAF);
+      clearTimeout(recoveryTimer);
+    };
   }, []);
 
   return (
@@ -86,6 +222,45 @@ const AdvancedSuspenseFallback = () => {
         <div className="loading-spinner" style={{ width: '14px', height: '14px', border: '2px solid rgba(255,255,255,0.1)', borderTop: '2px solid #fbbf24', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
         <span>COMPILANDO E RENDERIZANDO... <span ref={msRef} style={{color: '#fbbf24', fontWeight: 'bold'}}>0ms</span></span>
       </div>
+      {showRecovery && (
+        <div style={{ display: 'flex', gap: '10px', marginTop: '20px', flexWrap: 'wrap', justifyContent: 'center' }}>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            style={{
+              padding: '8px 14px',
+              borderRadius: '8px',
+              border: '1px solid rgba(251, 191, 36, 0.45)',
+              background: 'rgba(251, 191, 36, 0.14)',
+              color: '#fbbf24',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
+            Recarregar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.setItem('lastActiveView', 'dashboard');
+              onBack?.();
+            }}
+            style={{
+              padding: '8px 14px',
+              borderRadius: '8px',
+              border: '1px solid rgba(255, 255, 255, 0.15)',
+              background: 'rgba(255, 255, 255, 0.06)',
+              color: '#cbd5e1',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
+            Voltar ao Dashboard
+          </button>
+        </div>
+      )}
     </div>
   );
 };
@@ -545,7 +720,7 @@ function App() {
         )}
       </AnimatePresence>
       
-      <Suspense fallback={<AdvancedSuspenseFallback />}>
+      <ToolErrorBoundary resetKey={activeView} onBack={() => setActiveView('dashboard')}>
         <AnimatePresence mode="wait">
           {activeView === 'dashboard' ? (
             <motion.div
@@ -683,63 +858,76 @@ function App() {
               />
               </div>
             </motion.div>
-          ) : activeView === 'qr' ? (
-            <QRGenerator key="qr" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'imgConv' ? (
-            <ImageConverter key="imgConv" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'anydesk' ? (
-            <DownloadAnydesk key="anydesk" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'links' ? (
-            <UsefulLinks key="links" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'stationConfig' ? (
-            <StationConfig key="stationConfig" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'serverSwap' ? (
-            <ServerSwap key="serverSwap" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'dutySchedule' ? (
-            <DutySchedule key="dutySchedule" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'updateBoard' ? (
-            <UpdateBoard key="updateBoard" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'ncmConsult' ? (
-            <NcmConsult key="ncmConsult" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'taskOrganizer' ? (
-            <TaskOrganizer key="taskOrganizer" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'feedbackBoard' ? (
-            <FeedbackBoard key="feedbackBoard" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'danfe' ? (
-            <XmlToDanfe key="danfe" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'analytics' ? (
-            <AnalyticsDashboard key="analytics" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'dossie' ? (
-            <DossieFiscal key="dossie" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'rejeicoes' ? (
-            <RejeicoesNfe key="rejeicoes" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'caseStudies' ? (
-            <CaseStudies key="caseStudies" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'infoTributaria' ? (
-            <InfoTributaria key="infoTributaria" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'planilhaTributacao' ? (
-            <PlanilhaTributacao key="planilhaTributacao" onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'versoesSistemas' ? (
-            <VersoesSistemas key="versoesSistemas" onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'calculadoraIbsCbs' ? (
-            <CalculadoraIbsCbs key="calculadoraIbsCbs" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'calculadoraSped' ? (
-            <CalculadoraSped key="calculadoraSped" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'editorEtiquetas' ? (
-            <EditorEtiquetas key="editorEtiquetas" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'leitorXmlFiscal' ? (
-            <LeitorXML key="leitorXmlFiscal" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'conversorImgDoc' ? (
-            <ConversorImagens key="conversorImgDoc" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'gestorSysPdv' ? (
-            <GestorSysPDV key="gestorSysPdv" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'glossario' ? (
-            <Glossario key="glossario" theme={theme} onBack={() => setActiveView('dashboard')} />
-          ) : activeView === 'controleVersoesClientes' ? (
-            <ControleVersoesClientes key="controleVersoesClientes" onBack={() => setActiveView('dashboard')} />
-          ) : null}
+          ) : (
+            <motion.div
+              key={activeView}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              style={{ width: '100%', display: 'flex', justifyContent: 'center' }}
+            >
+              <Suspense fallback={<AdvancedSuspenseFallback onBack={() => setActiveView('dashboard')} />}>
+                {activeView === 'qr' ? (
+                  <QRGenerator key="qr" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'imgConv' ? (
+                  <ImageConverter key="imgConv" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'anydesk' ? (
+                  <DownloadAnydesk key="anydesk" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'links' ? (
+                  <UsefulLinks key="links" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'stationConfig' ? (
+                  <StationConfig key="stationConfig" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'serverSwap' ? (
+                  <ServerSwap key="serverSwap" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'dutySchedule' ? (
+                  <DutySchedule key="dutySchedule" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'updateBoard' ? (
+                  <UpdateBoard key="updateBoard" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'ncmConsult' ? (
+                  <NcmConsult key="ncmConsult" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'taskOrganizer' ? (
+                  <TaskOrganizer key="taskOrganizer" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'feedbackBoard' ? (
+                  <FeedbackBoard key="feedbackBoard" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'danfe' ? (
+                  <XmlToDanfe key="danfe" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'analytics' ? (
+                  <AnalyticsDashboard key="analytics" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'dossie' ? (
+                  <DossieFiscal key="dossie" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'rejeicoes' ? (
+                  <RejeicoesNfe key="rejeicoes" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'caseStudies' ? (
+                  <CaseStudies key="caseStudies" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'infoTributaria' ? (
+                  <InfoTributaria key="infoTributaria" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'planilhaTributacao' ? (
+                  <PlanilhaTributacao key="planilhaTributacao" onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'versoesSistemas' ? (
+                  <VersoesSistemas key="versoesSistemas" onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'calculadoraIbsCbs' ? (
+                  <CalculadoraIbsCbs key="calculadoraIbsCbs" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'calculadoraSped' ? (
+                  <CalculadoraSped key="calculadoraSped" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'editorEtiquetas' ? (
+                  <EditorEtiquetas key="editorEtiquetas" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'leitorXmlFiscal' ? (
+                  <LeitorXML key="leitorXmlFiscal" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'conversorImgDoc' ? (
+                  <ConversorImagens key="conversorImgDoc" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'gestorSysPdv' ? (
+                  <GestorSysPDV key="gestorSysPdv" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'glossario' ? (
+                  <Glossario key="glossario" theme={theme} onBack={() => setActiveView('dashboard')} />
+                ) : activeView === 'controleVersoesClientes' ? (
+                  <ControleVersoesClientes key="controleVersoesClientes" onBack={() => setActiveView('dashboard')} />
+                ) : null}
+              </Suspense>
+            </motion.div>
+          )}
         </AnimatePresence>
-      </Suspense>
+      </ToolErrorBoundary>
       
       <ThanosEasterEgg />
     </div>
