@@ -297,6 +297,7 @@ const VIEW_TO_TOOL_ID = {
 function App() {
   const { preferences } = usePreferences();
   const { currentUser, userData, logout } = useAuth();
+  const isApprovedUser = Boolean(currentUser?.uid && userData?.status === 'aprovado');
   const [theme, setTheme] = useState('dark');
   const [activeView, setActiveView] = useState(() => localStorage.getItem('lastActiveView') || 'dashboard');
   const [activeCategory, setActiveCategory] = useState('Todas');
@@ -325,6 +326,8 @@ function App() {
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
 
   useEffect(() => {
+    if (!isApprovedUser) return;
+
     // Escuta app_content no Firebase
     const contentRef = doc(db, 'config', 'app_content');
     const unsubscribe = onSnapshot(contentRef, (docSnap) => {
@@ -339,9 +342,11 @@ function App() {
         const hidden = localStorage.getItem('hideWelcomeModal');
         if (!hidden) setShowWelcomeModal(true);
       }
+    }, (err) => {
+      console.warn('Erro ao ler app_content:', err);
     });
     return () => unsubscribe();
-  }, []);
+  }, [isApprovedUser]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -381,20 +386,28 @@ function App() {
   }, [isDevMode, activeView]);
 
   useEffect(() => {
-    if (!currentUser?.uid || !userData) return;
+    if (!isApprovedUser || !currentUser?.uid) return;
 
-    if (Array.isArray(userData.favoriteTools)) {
-      setFavorites(userData.favoriteTools);
-      localStorage.setItem('suporte_favorite_tools', JSON.stringify(userData.favoriteTools));
-    } else if (favorites.length > 0) {
-      updateDoc(doc(db, 'usuarios_aprovados', currentUser.uid), { favoriteTools: favorites }).catch(() => {});
-    }
+    const prefRef = doc(db, 'user_preferences', currentUser.uid);
+    const unsubscribe = onSnapshot(prefRef, (docSnap) => {
+      if (!docSnap.exists()) return;
+      const prefsData = docSnap.data();
 
-    if (Array.isArray(userData.recentTools)) {
-      setRecentTools(userData.recentTools);
-      localStorage.setItem('suporte_recent_tools', JSON.stringify(userData.recentTools));
-    }
-  }, [currentUser?.uid, userData]);
+      if (Array.isArray(prefsData.favoriteTools)) {
+        setFavorites(prefsData.favoriteTools);
+        localStorage.setItem('suporte_favorite_tools', JSON.stringify(prefsData.favoriteTools));
+      }
+
+      if (Array.isArray(prefsData.recentTools)) {
+        setRecentTools(prefsData.recentTools);
+        localStorage.setItem('suporte_recent_tools', JSON.stringify(prefsData.recentTools));
+      }
+    }, (err) => {
+      console.warn('Erro ao ler user_preferences:', err);
+    });
+
+    return () => unsubscribe();
+  }, [isApprovedUser, currentUser?.uid]);
 
   const toggleFavorite = (toolId) => {
     setFavorites((prev) => {
@@ -402,8 +415,8 @@ function App() {
         ? prev.filter((id) => id !== toolId)
         : [...prev, toolId];
       localStorage.setItem('suporte_favorite_tools', JSON.stringify(next));
-      if (currentUser?.uid) {
-        updateDoc(doc(db, 'usuarios_aprovados', currentUser.uid), { favoriteTools: next }).catch(() => {});
+      if (isApprovedUser && currentUser?.uid) {
+        setDoc(doc(db, 'user_preferences', currentUser.uid), { favoriteTools: next }, { merge: true }).catch(() => {});
       }
       return next;
     });
@@ -419,6 +432,8 @@ function App() {
 
   // Active users presence tracking
   useEffect(() => {
+    if (!isApprovedUser) return;
+
     const sessionId = Math.random().toString(36).substring(2, 15);
     const userRef = doc(db, 'active_users', sessionId);
 
@@ -434,16 +449,16 @@ function App() {
     const interval = setInterval(pingPresence, 60000); // 1 minuto
 
     const handleUnload = () => {
-      deleteDoc(userRef);
+      deleteDoc(userRef).catch(() => {});
     };
     window.addEventListener('beforeunload', handleUnload);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('beforeunload', handleUnload);
-      deleteDoc(userRef);
+      deleteDoc(userRef).catch(() => {});
     };
-  }, []);
+  }, [isApprovedUser]);
 
   // Reset scroll position and track view duration
   useEffect(() => {
@@ -456,12 +471,14 @@ function App() {
         if (prev[0] === toolId) return prev;
         const next = [toolId, ...prev.filter((id) => id !== toolId)].slice(0, 4);
         localStorage.setItem('suporte_recent_tools', JSON.stringify(next));
-        if (currentUser?.uid) {
-          updateDoc(doc(db, 'usuarios_aprovados', currentUser.uid), { recentTools: next }).catch(() => {});
+        if (isApprovedUser && currentUser?.uid) {
+          setDoc(doc(db, 'user_preferences', currentUser.uid), { recentTools: next }, { merge: true }).catch(() => {});
         }
         return next;
       });
     }
+
+    if (!isApprovedUser) return;
     
     const trackView = async () => {
       // Se tivermos uma view aberta anterior, vamos atualizar a duration dela
@@ -490,7 +507,7 @@ function App() {
     };
     
     trackView();
-  }, [activeView]);
+  }, [activeView, isApprovedUser, currentUser?.uid]);
 
   const toggleTheme = () => {
     setTheme(theme === 'light' ? 'dark' : 'light');
