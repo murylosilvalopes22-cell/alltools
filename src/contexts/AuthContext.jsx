@@ -5,6 +5,27 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 
 const AuthContext = createContext();
 
+const getCachedUserDoc = (uid) => {
+  try {
+    const raw = localStorage.getItem(`suporte_user_doc_${uid}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const setCachedUserDoc = (uid, data) => {
+  try {
+    if (data) {
+      localStorage.setItem(`suporte_user_doc_${uid}`, JSON.stringify(data));
+    } else {
+      localStorage.removeItem(`suporte_user_doc_${uid}`);
+    }
+  } catch {
+    // ignore storage errors
+  }
+};
+
 export function useAuth() {
   return useContext(AuthContext);
 }
@@ -34,13 +55,22 @@ export function AuthProvider({ children }) {
       setCurrentUser(user);
 
       if (user) {
+        const cached = getCachedUserDoc(user.uid);
+        if (cached) {
+          setUserData(cached);
+          finishLoading();
+        }
+
         // Listen to user document for real-time role updates
         const userDocRef = doc(db, 'usuarios_aprovados', user.uid);
         unsubscribeDoc = onSnapshot(userDocRef, (docSnap) => {
           if (docSnap.exists()) {
-            setUserData(docSnap.data());
+            const fresh = docSnap.data();
+            setUserData(fresh);
+            setCachedUserDoc(user.uid, fresh);
           } else {
             setUserData(null);
+            setCachedUserDoc(user.uid, null);
           }
           finishLoading();
         }, (error) => {
@@ -82,6 +112,9 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    if (auth.currentUser?.uid) {
+      setCachedUserDoc(auth.currentUser.uid, null);
+    }
     return signOut(auth);
   };
 

@@ -77,6 +77,34 @@ const CATEGORY_ACCENTS = {
 import { AVAILABLE_TOOLS } from '../data/toolsList';
 import ContentEditorModal from './ContentEditorModal';
 
+const buildLayoutFromSaved = (parsed) => {
+  const savedIds = Array.isArray(parsed?.items) ? parsed.items : [];
+  const savedHiddenIds = Array.isArray(parsed?.hiddenItems) ? parsed.hiddenItems : [];
+
+  const restoredItems = savedIds.map(id => AVAILABLE_TOOLS.find(t => t.id === id)).filter(Boolean);
+  const restoredHidden = savedHiddenIds.map(id => AVAILABLE_TOOLS.find(t => t.id === id)).filter(Boolean);
+
+  const allSavedIds = new Set([...savedIds, ...savedHiddenIds]);
+  const newTools = AVAILABLE_TOOLS.filter(t => !allSavedIds.has(t.id));
+
+  return {
+    items: [...restoredItems, ...newTools],
+    hiddenItems: restoredHidden
+  };
+};
+
+const readInitialLayout = () => {
+  try {
+    const raw = localStorage.getItem('suporte_dashboard_layout_cache');
+    if (raw) {
+      return buildLayoutFromSaved(JSON.parse(raw));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { items: [...AVAILABLE_TOOLS], hiddenItems: [] };
+};
+
 const BentoCard = ({ children, className, link, onClick, isEditing, onRemove, listeners, attributes, setNodeRef, isDragging }) => {
   const Wrapper = link && !isEditing ? motion.a : motion.div;
 
@@ -169,8 +197,8 @@ const SortableBentoItem = ({ item, isEditing, onRemove, renderToolInner, isLarge
 
 const BentoGrid = (props) => {
   const { isEditing, resetTrigger, activeCategory = 'Todas', searchQuery = '', favorites = [], onToggleFavorite, onClearFilters } = props;
-  const [items, setItems] = useState([]);
-  const [hiddenItems, setHiddenItems] = useState([]);
+  const [items, setItems] = useState(() => readInitialLayout().items);
+  const [hiddenItems, setHiddenItems] = useState(() => readInitialLayout().hiddenItems);
   const [activeId, setActiveId] = useState(null);
   const [appContent, setAppContent] = useState(null);
   const [showHeroEditor, setShowHeroEditor] = useState(false);
@@ -209,15 +237,18 @@ const BentoGrid = (props) => {
           const parsed = docSnap.data();
           const savedIds = parsed.items || [];
           const savedHiddenIds = parsed.hiddenItems || [];
+          const layout = buildLayoutFromSaved(parsed);
 
-          const restoredItems = savedIds.map(id => AVAILABLE_TOOLS.find(t => t.id === id)).filter(Boolean);
-          const restoredHidden = savedHiddenIds.map(id => AVAILABLE_TOOLS.find(t => t.id === id)).filter(Boolean);
-          
-          const allSavedIds = new Set([...savedIds, ...savedHiddenIds]);
-          const newTools = AVAILABLE_TOOLS.filter(t => !allSavedIds.has(t.id));
-
-          setItems([...restoredItems, ...newTools]);
-          setHiddenItems(restoredHidden);
+          setItems(layout.items);
+          setHiddenItems(layout.hiddenItems);
+          try {
+            localStorage.setItem('suporte_dashboard_layout_cache', JSON.stringify({
+              items: savedIds,
+              hiddenItems: savedHiddenIds
+            }));
+          } catch {
+            // ignore storage errors
+          }
         } catch (e) {
           setItems([...AVAILABLE_TOOLS]);
           setHiddenItems([]);
@@ -274,12 +305,18 @@ const BentoGrid = (props) => {
   }, [resetTrigger]);
 
   const saveLayout = async (currentItems, currentHidden) => {
+    const payload = {
+      items: currentItems.map(i => i.id),
+      hiddenItems: currentHidden.map(i => i.id)
+    };
+    try {
+      localStorage.setItem('suporte_dashboard_layout_cache', JSON.stringify(payload));
+    } catch {
+      // ignore storage errors
+    }
     try {
       const layoutRef = doc(db, 'config', 'dashboard_layout');
-      await setDoc(layoutRef, {
-        items: currentItems.map(i => i.id),
-        hiddenItems: currentHidden.map(i => i.id)
-      });
+      await setDoc(layoutRef, payload);
     } catch (err) {
       console.error("Erro ao salvar layout no Firebase:", err);
     }
