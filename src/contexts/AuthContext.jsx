@@ -16,6 +16,14 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let unsubscribeDoc = null;
+    const safetyTimeout = setTimeout(() => {
+      setLoading(false);
+    }, 10000);
+
+    const finishLoading = () => {
+      clearTimeout(safetyTimeout);
+      setLoading(false);
+    };
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (unsubscribeDoc) {
@@ -34,18 +42,19 @@ export function AuthProvider({ children }) {
           } else {
             setUserData(null);
           }
-          setLoading(false);
+          finishLoading();
         }, (error) => {
           console.error("Error fetching user data:", error);
-          setLoading(false);
+          finishLoading();
         });
       } else {
         setUserData(null);
-        setLoading(false);
+        finishLoading();
       }
     });
 
     return () => {
+      clearTimeout(safetyTimeout);
       unsubscribe();
       if (unsubscribeDoc) {
         unsubscribeDoc();
