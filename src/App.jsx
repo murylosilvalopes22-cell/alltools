@@ -652,10 +652,18 @@ function App() {
         <BackdropGlow />
         
         <div style={{ position: 'absolute', top: '20px', left: '20px', zIndex: 1000, display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-          {!isDevMode && preferences.showNotifications && <TaskNotification />}
+          {!isDevMode && preferences.showNotifications && (
+            <Suspense fallback={null}>
+              <TaskNotification />
+            </Suspense>
+          )}
           
           <AnimatePresence>
-            {isDevMode && preferences.showNotifications && <SupportNotification />}
+            {isDevMode && preferences.showNotifications && (
+              <Suspense fallback={null}>
+                <SupportNotification />
+              </Suspense>
+            )}
           </AnimatePresence>
 
           <motion.button 
@@ -721,8 +729,7 @@ function App() {
       </AnimatePresence>
       
       <ToolErrorBoundary resetKey={activeView} onBack={() => setActiveView('dashboard')}>
-        <AnimatePresence mode="wait">
-          {activeView === 'dashboard' ? (
+        {activeView === 'dashboard' ? (
             <motion.div
               key="dashboard"
               initial={{ opacity: 0, scale: 0.95 }}
@@ -861,10 +868,9 @@ function App() {
           ) : (
             <motion.div
               key={activeView}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16 }}
               style={{ width: '100%', display: 'flex', justifyContent: 'center' }}
             >
               <Suspense fallback={<AdvancedSuspenseFallback onBack={() => setActiveView('dashboard')} />}>
@@ -926,7 +932,6 @@ function App() {
               </Suspense>
             </motion.div>
           )}
-        </AnimatePresence>
       </ToolErrorBoundary>
       
       <ThanosEasterEgg />

@@ -24,13 +24,12 @@ window.addEventListener('vite:preloadError', (event) => {
   reloadOnceWithGuard('suporte_chunk_reload_at');
 });
 
-if ('serviceWorker' in navigator) {
-  const hadController = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController) {
-      reloadOnceWithGuard('suporte_sw_reload_at');
-    }
-  });
+if ('caches' in window) {
+  caches.keys().then((keys) => {
+    keys
+      .filter((key) => key.startsWith('workbox-precache'))
+      .forEach((key) => caches.delete(key));
+  }).catch(() => {});
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

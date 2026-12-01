@@ -15,13 +15,20 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    let unsubscribeDoc = null;
+
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (unsubscribeDoc) {
+        unsubscribeDoc();
+        unsubscribeDoc = null;
+      }
+
       setCurrentUser(user);
-      
+
       if (user) {
         // Listen to user document for real-time role updates
         const userDocRef = doc(db, 'usuarios_aprovados', user.uid);
-        const unsubscribeDoc = onSnapshot(userDocRef, (docSnap) => {
+        unsubscribeDoc = onSnapshot(userDocRef, (docSnap) => {
           if (docSnap.exists()) {
             setUserData(docSnap.data());
           } else {
@@ -32,17 +39,18 @@ export function AuthProvider({ children }) {
           console.error("Error fetching user data:", error);
           setLoading(false);
         });
-        
-        return () => {
-          unsubscribeDoc();
-        };
       } else {
         setUserData(null);
         setLoading(false);
       }
     });
 
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      if (unsubscribeDoc) {
+        unsubscribeDoc();
+      }
+    };
   }, []);
 
   const login = (email, password) => {
@@ -79,7 +87,25 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {loading ? (
+        <div
+          style={{
+            minHeight: '100vh',
+            width: '100vw',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#090d16',
+            color: '#94a3b8',
+            fontFamily: '"Space Grotesk", system-ui, sans-serif',
+            fontSize: '0.95rem'
+          }}
+        >
+          Conectando ao portal...
+        </div>
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 }
